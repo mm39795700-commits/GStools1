@@ -9,7 +9,7 @@
 const DEFAULT_PHONE = "201019688435"; // Brand Official WhatsApp: +201019688435
 const DEFAULT_PIN = "1234"; // Admin gate code: lives in the code only, never printed in the page
 const DEFAULT_CURRENCY = "ج.م";
-const CATALOG_VERSION = "4.1-local"; // Bumped so every browser drops the old cloud catalog and loads the built-in one
+const CATALOG_VERSION = "4.2-local"; // Bumped so every browser drops the old cloud catalog and loads the built-in one
 
 const INITIAL_PRODUCTS = [
   // ==========================================
@@ -360,64 +360,6 @@ const INITIAL_PRODUCTS = [
     sizes: ["M", "L", "XL"],
     colors: ["أسود وذهبي", "أزرق ملكي", "أحمر قتالي"],
     description: "نسيج ضاغط ناعم يدعم أربطة الكاحل ويقلل من خطر الالتواء أو الانزلاق على حلبات النزال وأرضيات التاتامي.",
-    inStock: true
-  },
-
-  // ==========================================
-  // --- 3. أوقية الفم (Mouthguards / حماة الأسنان) ---
-  // ==========================================
-  {
-    id: "gs-mouth-predator-gold",
-    name: "واقي أسنان هلامي مزدوج الطبقات GS-Predator Gold Guard",
-    nameEn: "GS-Predator Gold Edition Dual-Layer Mouthguard",
-    category: "mouth",
-    categoryLabel: "أوقية الفم",
-    price: 320,
-    oldPrice: 420,
-    rating: 5.0,
-    reviews: 93,
-    badge: "تقنية الغلي والعض 🦷",
-    badgeType: "gold",
-    image: "./assets/products/mouthguard-gold-pro.svg",
-    sizes: ["قياس موحد للبالغين (مع علبة حفظ صحية)"],
-    colors: ["ذهبي وأسود", "أسود ملكي", "أبيض وأحمر"],
-    description: "هيكل مركب من طبقتين: درع خارجي صلب لامتصاص الصدمات وقالب هلامي داخلي بتقنية Boil & Bite يتشكل بدقة حول الأسنان ليمنع خلع الأسنان وارتجاج الفك. مزود بقنوات تنفس أيروديناميكية مدمجة.",
-    inStock: true
-  },
-  {
-    id: "gs-mouth-titan-fang",
-    name: "واقي فم تيتان كربون GS-Titan Fang Predator Armor",
-    nameEn: "GS-Titan Fang Carbon MMA Mouthguard",
-    category: "mouth",
-    categoryLabel: "أوقية الفم",
-    price: 350,
-    oldPrice: 480,
-    rating: 4.9,
-    reviews: 74,
-    badge: "إصدار النزال العنيف ⚔️",
-    badgeType: "crimson",
-    image: "./assets/products/mouthguard-predator-black.svg",
-    sizes: ["قياس موحد للبالغين (مع علبة حفظ كربونية)"],
-    colors: ["أسود كربوني وناري", "أحمر قتالي"],
-    description: "مصمم لنزالات MMA والملاكمة العنيفة، قواطع أمامية مصفحة تحمي عظام الفك السفلي والعلوي وتوزع صدمة اللكمات المباشرة بنسبة 40% أفضل من الواقيات التقليدية.",
-    inStock: true
-  },
-  {
-    id: "gs-mouth-aero-clear",
-    name: "واقي فم طبي شفاف خفيف الوزن GS-Aero Safe Clear",
-    nameEn: "GS-Aero Safe Clear Breathable Mouthguard",
-    category: "mouth",
-    categoryLabel: "أوقية الفم",
-    price: 250,
-    oldPrice: 320,
-    rating: 4.8,
-    reviews: 46,
-    badge: "تنفس فائق السرعة 💨",
-    badgeType: "gold",
-    image: "./assets/products/mouthguard-ice-clear.svg",
-    sizes: ["قياس موحد (مع علبة حفظ معقمة)"],
-    colors: ["شفاف طبي نقي", "أزرق ثلجي شفاف"],
-    description: "خامة طبية مرنة 100% خالية من مادة BPA، نحيف الوزن يمنح المقاتل قدرة على التنفس والتحدث وشرب الماء بين الجولات دون الحاجة لخلع الواقي.",
     inStock: true
   },
 
@@ -1007,7 +949,6 @@ function getCategoryTitle(cat) {
     all: "الكل",
     hand: "أوقية اليد",
     leg: "أوقية الرجل",
-    mouth: "أوقية الفم",
     head: "أوقية الرأس",
     apparel: "ملابس النزال"
   };
@@ -2391,7 +2332,6 @@ const AVAILABLE_IMAGE_ASSETS = [
   "Gemini_Generated_Image (14).jpeg","Gemini_Generated_Image (15).jpeg","Gemini_Generated_Image (2).jpeg","Gemini_Generated_Image (3).jpeg",
   "Gemini_Generated_Image (4).jpeg","Gemini_Generated_Image (5).jpeg","Gemini_Generated_Image (6).jpeg","Gemini_Generated_Image (9).jpeg",
   "Gemini_Generated_Image.jpeg",
-  "mouthguard-gold-pro.svg","mouthguard-ice-clear.svg","mouthguard-predator-black.svg",
   "WhatsApp Image 2026-10-18 at 12.14.06 AM (1).jpeg","WhatsApp Image 2026-10-18 at 12.14.06 AM (2).jpeg","WhatsApp Image 2026-10-18 at 12.14.06 AM.jpeg",
   "WhatsApp Image 2026-10-19 at 11.33.21 AM.jpeg","WhatsApp Image 2026-10-19 at 11.33.22 AM (1).jpeg","WhatsApp Image 2026-10-19 at 11.33.22 AM (2).jpeg",
   "WhatsApp Image 2026-10-19 at 11.33.22 AM (3).jpeg","WhatsApp Image 2026-10-19 at 11.33.22 AM (4).jpeg","WhatsApp Image 2026-10-19 at 11.33.22 AM.jpeg",
