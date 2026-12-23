@@ -7,16 +7,10 @@
 // 1. Initial State & Configuration
 // ==========================================
 const DEFAULT_PHONE = "201019688435"; // Brand Official WhatsApp: +201019688435
-const DEFAULT_PIN = "1234";
+const DEFAULT_PIN = "1234"; // Admin gate code: lives in the code only, never printed in the page
 const DEFAULT_CURRENCY = "ج.م";
-const CATALOG_VERSION = "4.0"; // Bumped to 4.0 for real prices and all 5 categories
-const SUPABASE_URL = "https://pbbghmjvckgafnfrpiuu.supabase.co";
-const SUPABASE_KEY = "sb_publishable_YkIZ76gzGCglPN0bGx4Uiw_IN9Ckj53";
+const CATALOG_VERSION = "4.1-local"; // Bumped so every browser drops the old cloud catalog and loads the built-in one
 
-const gsSupabase = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
 const INITIAL_PRODUCTS = [
   // ==========================================
   // --- 1. أوقية اليد (Hand Wraps & Gloves / قفازات وأربطة) ---
@@ -646,201 +640,19 @@ function loadSavedState() {
 
 function saveProducts() {
   localStorage.setItem("gstools_products", JSON.stringify(state.products));
-  // Sync only when the owner is authenticated in Supabase.
-  gsSupabase.auth.getSession().then(({ data }) => {
-    if (data.session) syncProductsToSupabase();
-  }).catch(error => console.error("Supabase session check failed:", error));
 }
 function saveCart() {
   localStorage.setItem("gstools_cart", JSON.stringify(state.cart));
 }
 function saveOrders() {
   localStorage.setItem("gstools_orders", JSON.stringify(state.orders));
-  gsSupabase.auth.getSession().then(({ data }) => {
-    if (data.session) syncOrdersToSupabase();
-  }).catch(error => console.error("Supabase orders session check failed:", error));
 }
 function saveSettings() {
   localStorage.setItem("gstools_phone", state.storePhone);
   localStorage.setItem("gstools_pin", state.adminPin);
   localStorage.setItem("gstools_currency", state.currency);
-  gsSupabase.auth.getSession().then(({ data }) => {
-    if (data.session) syncSettingsToSupabase();
-  }).catch(error => console.error("Supabase settings session check failed:", error));
 }
-async function syncSettingsToSupabase() {
-  const values = {
-    storePhone: state.storePhone,
-    currency: state.currency
-  };
-  const { error } = await gsSupabase.from("gstools_settings").upsert(
-    Object.entries(values).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() })),
-    { onConflict: "key" }
-  );
-  if (error) { console.error("Supabase settings sync error:", error.message); return false; }
-  return true;
-}
-async function loadSettingsFromSupabase() {
-  const { data, error } = await gsSupabase.from("gstools_settings").select("key,value");
-  if (error) { console.error("Supabase settings load error:", error.message); return false; }
-  const values = Object.fromEntries((data || []).map(row => [row.key, row.value]));
-  if (typeof values.storePhone === "string" && values.storePhone) state.storePhone = values.storePhone;
-  if (typeof values.currency === "string" && values.currency) state.currency = values.currency;
-  saveSettingsLocalOnly();
-  renderProducts();
-  renderCartDrawer();
-  return true;
-}
-function saveSettingsLocalOnly() {
-  localStorage.setItem("gstools_phone", state.storePhone);
-  localStorage.setItem("gstools_pin", state.adminPin);
-  localStorage.setItem("gstools_currency", state.currency);
-}
-function orderToCloudRow(order) {
-  return { order_code: String(order.id), data: order, status: order.status || "pending", total: Number(order.grandTotal) || 0, customer_name: order.customer?.name || "", phone: order.customer?.phone || "", items: order.items || [] };
-}
-async function syncOrdersToSupabase() {
-  const { data: sessionData } = await gsSupabase.auth.getSession();
-  if (!sessionData.session) return false;
 
-  const rows = state.orders.map(orderToCloudRow);
-  if (rows.length) {
-    const { error } = await gsSupabase.from("gstools_orders").upsert(rows, { onConflict: "order_code" });
-    if (error) { console.error("Supabase orders sync error:", error.message); return false; }
-  }
-
-  // Reconcile deletions so removed orders stay removed after reloads and on other devices.
-  const { data: cloudRows, error: readError } = await gsSupabase.from("gstools_orders").select("order_code");
-  if (readError) { console.error("Supabase order list sync error:", readError.message); return false; }
-  const keepCodes = new Set(rows.map(row => String(row.order_code)));
-  const deletedCodes = (cloudRows || []).map(row => String(row.order_code)).filter(code => !keepCodes.has(code));
-  for (const code of deletedCodes) {
-    const { error } = await gsSupabase.from("gstools_orders").delete().eq("order_code", code);
-    if (error) { console.error("Supabase order deletion sync error:", error.message); return false; }
-  }
-  return true;
-}
-async function submitOrderToCloud(order) {
-  const { error } = await gsSupabase.from("gstools_orders").insert(orderToCloudRow(order));
-  if (error) console.error("Supabase order insert error:", error.message);
-  return !error;
-}
-async function loadOrdersFromSupabase() {
-  const { data, error } = await gsSupabase.from("gstools_orders").select("data").order("created_at", { ascending: false });
-  if (error) { console.error("Supabase orders load error:", error.message); return false; }
-  if (data?.length) {
-    state.orders = data.map(row => row.data).filter(Boolean);
-    localStorage.setItem("gstools_orders", JSON.stringify(state.orders));
-    renderAdminOrdersTable();
-    renderAdminKPIs();
-  }
-  return true;
-} 
-async function syncProductsToSupabase() {
-  const { data: sessionData } = await gsSupabase.auth.getSession();
-  if (!sessionData.session) return false;
-
-  const rows = state.products.map(product => ({
-    id: String(product.id),
-    name: product.name || "",
-    price: Number(product.price) || 0,
-    image_url: product.image || null,
-    stock: Number(product.stock) || 0,
-    description: product.description || "",
-    active: true,
-    data: product
-  }));
-
-  if (rows.length) {
-    const { error } = await gsSupabase.from("gstools_products").upsert(rows, { onConflict: "id" });
-    if (error) {
-      console.error("Supabase product sync error:", error.message);
-      return false;
-    }
-  }
-
-  // Reconcile deletions too: remove cloud products that no longer exist locally.
-  const { data: cloudRows, error: readError } = await gsSupabase
-    .from("gstools_products").select("id").eq("active", true);
-  if (readError) {
-    console.error("Supabase product list sync error:", readError.message);
-    return false;
-  }
-  const keepIds = new Set(rows.map(row => String(row.id)));
-  const deletedIds = (cloudRows || []).map(row => String(row.id)).filter(id => !keepIds.has(id));
-  for (const id of deletedIds) {
-    // Soft-delete: public catalog only loads active rows; avoids depending on DELETE policy.
-    const { error } = await gsSupabase.from("gstools_products")
-      .update({ active: false, updated_at: new Date().toISOString() }).eq("id", id);
-    if (error) {
-      console.error("Supabase product soft-delete error:", error.message);
-      return false;
-    }
-  }
-  return true;
-}
-async function uploadProductImageIfNeeded(imageValue) {
-  if (!imageValue || !imageValue.startsWith("data:")) return imageValue;
-  const { data: sessionData } = await gsSupabase.auth.getSession();
-  if (!sessionData.session) return imageValue;
-  try {
-    const response = await fetch(imageValue);
-    const blob = await response.blob();
-    const ext = blob.type === "image/png" ? "png" : blob.type === "image/svg+xml" ? "svg" : "jpg";
-    const path = "products/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
-    const { error } = await gsSupabase.storage.from("gstools-images").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
-    if (error) throw error;
-    const { data } = gsSupabase.storage.from("gstools-images").getPublicUrl(path);
-    return data.publicUrl;
-  } catch (error) {
-    console.error("Supabase image upload failed:", error.message);
-    showToast("تعذر رفع الصورة للسحابة؛ سيتم الاحتفاظ بها محليًا مؤقتًا.", "warning");
-    return imageValue;
-  }
-}
-async function migrateProductImagesToCloud() {
-  let changed = false;
-  for (const product of state.products) {
-    if (product.image && product.image.startsWith("data:")) {
-      const uploaded = await uploadProductImageIfNeeded(product.image);
-      if (uploaded && !uploaded.startsWith("data:")) { product.image = uploaded; changed = true; }
-    }
-    if (product.colorImages && typeof product.colorImages === "object") {
-      for (const color of Object.keys(product.colorImages)) {
-        const value = product.colorImages[color];
-        if (typeof value === "string" && value.startsWith("data:")) {
-          const uploaded = await uploadProductImageIfNeeded(value);
-          if (uploaded && !uploaded.startsWith("data:")) { product.colorImages[color] = uploaded; changed = true; }
-        }
-      }
-    }
-  }
-  if (changed) {
-    localStorage.setItem("gstools_products", JSON.stringify(state.products));
-    await syncProductsToSupabase();
-    renderProducts();
-  }
-}
-async function loadProductsFromSupabase() {
-  const { data, error } = await gsSupabase
-    .from("gstools_products")
-    .select("data, active")
-    .eq("active", true);
-
-  if (error) {
-    console.error("Supabase load error:", error.message);
-    return false;
-  }
-
-  // The cloud catalog is authoritative, including when it is empty.
-  state.products = (data || [])
-    .map(row => row.data)
-    .filter(product => product && product.id);
-
-  localStorage.setItem("gstools_products", JSON.stringify(state.products));
-  renderProducts();
-  return true;
-}
 // ==========================================
 // 3. Audio Synthesizer (Zero External Files)
 // ==========================================
@@ -1577,9 +1389,6 @@ ${discountAmount > 0 ? `• خصم الكوبون (${state.activeCoupon}): -${di
 
   state.orders.unshift(orderRecord);
   saveOrders();
-  submitOrderToCloud(orderRecord).then(ok => {
-    if (!ok) console.warn("Order remains in this browser only until Supabase order permissions are configured.");
-  });
 
   // Button Animation Feedback
   const submitBtn = document.getElementById("btnConfirmOrder");
@@ -1793,42 +1602,14 @@ function closeProductQuickView() {
 // ==========================================
 // 10. Hidden Admin Dashboard System
 // ==========================================
-let secretClickCount = 0;
-let secretClickTimer = null;
-
+// Admin gate: keyboard shortcut only (no on-page link, hint or code text).
 function setupAdminSecretTriggers() {
-  // 1. Keyboard Shortcut: Ctrl + Alt + A
   window.addEventListener("keydown", (e) => {
     if (e.ctrlKey && e.altKey && (e.key === "a" || e.key === "A" || e.key === "ش")) {
       e.preventDefault();
       openAdminAuthModal();
     }
   });
-
-  // 2. URL Hash: #admin-gs
-  if (window.location.hash === "#admin-gs") {
-    openAdminAuthModal();
-  }
-  window.addEventListener("hashchange", () => {
-    if (window.location.hash === "#admin-gs") {
-      openAdminAuthModal();
-    }
-  });
-}
-
-function onSecretBadgeClick() {
-  secretClickCount++;
-  clearTimeout(secretClickTimer);
-  playSound("click");
-
-  if (secretClickCount >= 5) {
-    secretClickCount = 0;
-    openAdminAuthModal();
-  } else {
-    secretClickTimer = setTimeout(() => {
-      secretClickCount = 0;
-    }, 2500);
-  }
 }
 
 function openAdminAuthModal() {
@@ -1862,48 +1643,20 @@ function clearPin() {
   playSound("click");
 }
 
-async function verifyAdminPin() {
+function verifyAdminPin() {
   const pinInput = document.getElementById("adminPinInput");
   if (!pinInput) return;
 
   if (pinInput.value === state.adminPin) {
-    try {
-      let { data: sessionData, error: sessionError } = await gsSupabase.auth.getSession();
-      if (sessionError) throw sessionError;
-
-      if (!sessionData.session) {
-        const email = window.prompt("أدخل البريد الإلكتروني لحساب Supabase الخاص بمالك المتجر:");
-        if (!email) return;
-        const password = window.prompt("أدخل كلمة مرور حساب Supabase:");
-        if (!password) return;
-
-        const result = await gsSupabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (result.error) throw result.error;
-        sessionData = { session: result.data.session };
-      }
-
-      const loaded = await loadProductsFromSupabase();
-      if (!loaded) {
-        const synced = await syncProductsToSupabase();
-        if (!synced) throw new Error("تعذر حفظ المنتجات في قاعدة البيانات. راجع سياسات Supabase.");
-      }
-      await migrateProductImagesToCloud();
-      await loadSettingsFromSupabase();
-      await loadOrdersFromSupabase();
-
-      closeAdminAuthModal();
-      openAdminDashboard();
-      playSound("success");
-      showToast("تم فتح لوحة التحكم وربط المنتجات بقاعدة البيانات ✅");
-    } catch (error) {
-      console.error("GStools admin/Supabase error:", error);
-      showToast("تعذر الاتصال بحساب Supabase. راجع البريد وكلمة المرور وسياسات قاعدة البيانات.", "error");
-    }
+    closeAdminAuthModal();
+    openAdminDashboard();
+    playSound("success");
+    showToast("تم فتح لوحة التحكم ✅");
   } else {
     playSound("punch");
     showToast("الرمز السري غير صحيح!", "error");
     pinInput.value = "";
-    
+
     // Shake animation
     const card = document.getElementById("adminAuthCard");
     if (card) {
@@ -2030,37 +1783,10 @@ function toggleProductStock(id) {
   showToast(`تم تحديث حالة توفر "${product.name}"`);
 }
 
-async function deleteProduct(id) {
+function deleteProduct(id) {
   if (!confirm("هل أنت متأكد من حذف هذا المنتج نهائياً من المتجر؟")) return;
   const product = state.products.find(p => String(p.id) === String(id));
   if (!product) return;
-
-  // Require an authenticated owner session before changing the shared catalog.
-  const { data: sessionData, error: sessionError } = await gsSupabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    showToast("سجّل دخول حساب مالك Supabase قبل حذف المنتجات.", "error");
-    console.error("GStools delete: owner session missing", sessionError);
-    return;
-  }
-
-  // Mark inactive in the cloud first; only update the UI after Supabase confirms.
-  const { data: deletedRow, error } = await gsSupabase
-    .from("gstools_products")
-    .update({ active: false, updated_at: new Date().toISOString() })
-    .eq("id", String(id))
-    .select("id")
-    .maybeSingle();
-
-  if (error || !deletedRow) {
-    console.error("GStools product deletion rejected or no row updated:", error || "No row returned; check owner login and Supabase UPDATE policy.");
-    showToast(
-      error
-        ? "فشل الحذف من قاعدة البيانات. تأكد من تسجيل دخول المالك وصلاحيات Supabase."
-        : "لم يتأكد الحذف من قاعدة البيانات؛ لم يتم تغيير قائمة المنتجات.",
-      "error"
-    );
-    return;
-  }
 
   state.products = state.products.filter(p => String(p.id) !== String(id));
   localStorage.setItem("gstools_products", JSON.stringify(state.products));
@@ -2068,7 +1794,7 @@ async function deleteProduct(id) {
   renderAdminKPIs();
   renderProducts();
   playSound("punch");
-  showToast("تم تأكيد حذف المنتج من قاعدة البيانات.");
+  showToast("تم حذف المنتج من المتجر.");
 }
 
 let editingProductId = null;
@@ -2159,9 +1885,7 @@ function handleImageFileSelect(files) {
 
   showToast("جاري معالجة وضبط أبعاد الصورة... ⏳");
 
-  optimizeAndProcessImage(file, async (dataUrl, fileName, sizeKb) => {
-    const cloudUrl = await uploadProductImageIfNeeded(dataUrl);
-    if (cloudUrl && !cloudUrl.startsWith("data:")) dataUrl = cloudUrl;
+  optimizeAndProcessImage(file, (dataUrl, fileName, sizeKb) => {
     const hiddenInput = document.getElementById("prodFormImage");
     const previewBox = document.getElementById("dropZonePreview");
     const promptBox = document.getElementById("dropZonePrompt");
@@ -2692,11 +2416,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // 1. Load Persistence
   loadSavedState();
 
-  // 2. Render local UI immediately; replace with cloud catalog when available.
+  // 2. Render the built-in catalog (single local source of products).
   renderProducts();
-  loadProductsFromSupabase().catch(error => console.error("Supabase catalog load failed:", error));
-  // Store settings are public-readable so every visitor gets the same WhatsApp number and currency.
-  loadSettingsFromSupabase().catch(error => console.error("Supabase settings load failed:", error));
   updateCartBadge();
   updateSoundIcon();
   initAdminImagePresets();
